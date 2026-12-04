@@ -9,6 +9,8 @@ describing what the user will notice — not internal refactors.
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-04
+
 ### Fixed
 
 - `create_walls` now writes the requested location line also for wall centerline, so a wall keeps its place when its type is changed later. Before, the location line Revit gave the new wall stayed (it varies with the wall type), and a type change could shift the wall.

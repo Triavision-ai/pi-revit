@@ -832,7 +832,7 @@ allows a type-only result.
   a message. Releases are tested live on Revit 2025
   only: large building projects, Autodesk sample models with a loaded link, a sample family,
   several open models with switching between them, a non-English Revit UI, requests in
-  several languages, and more than one AI model. Revit 2026/2027 are not tested. Export API/file checks do not
+  several languages, and more than one AI model. Revit 2027 has had a shorter live check: the tools were run once on a new, empty project, and wall creation was tested in more depth. Revit 2026 is not tested. Export API/file checks do not
   establish full DWG drawing or IFC schema/geometry validation.
 - Pi targets one bridge session at a time. Use `manage_revit_instances` to select
   among reachable instances. Closing or restarting the selected bridge requires
