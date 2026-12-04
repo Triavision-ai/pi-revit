@@ -116,6 +116,8 @@ internal sealed class CreateWalls : ITool
                     wall = Wall.Create(doc, baseline, type.Id, level.Id, height, input.BaseOffset, input.Flip, input.Structural);
                 }
                 if (wall == null) throw new InvalidOperationException("Revit did not create a wall.");
+                if (input.Shape == "profile")
+                    ApplyAndVerifyProfile(doc, wall, type, level, input.Profile!);
                 if (input.LocationLine != WallLocationLine.WallCenterline)
                 {
                     if (input.Shape == "ellipse")
@@ -144,8 +146,12 @@ internal sealed class CreateWalls : ITool
                             shifted = original.CreateOffset(-offset, XYZ.BasisZ);
                         location.Curve = shifted;
                     }
-                    SetInteger(wall, BuiltInParameter.WALL_KEY_REF_PARAM, (int)input.LocationLine);
                 }
+                // Wall.Create centres the body on the curve, but the location line it leaves varies with the wall
+                // type (Revit 2027: finish face interior for some Basic types and the Stacked type). The parameter
+                // decides which plane stays fixed on later edits such as a type change, so write it for every
+                // value, including WallCenterline.
+                SetLocationLine(wall, input.LocationLine);
                 if (topLevel != null)
                 {
                     SetElementId(wall, BuiltInParameter.WALL_HEIGHT_TYPE, topLevel.Id);
@@ -441,28 +447,95 @@ internal sealed class CreateWalls : ITool
         return value.GetBoolean();
     }
 
+    private static void ApplyAndVerifyProfile(Document doc, Wall wall, WallType type, Level level, XYZ[] vertices)
+    {
+        var (zMin, zMax) = WallProfileCheck.ZRange(vertices.Select(v => v.Z));
+        double baseOffset = zMin - level.ProjectElevation;
+        // Revit 2027 ties a new profile wall to a top level (the same level whatever the base level) and
+        // reshapes the profile to fit. Unconnect first: WALL_USER_HEIGHT_PARAM is read-only while a top
+        // constraint is set.
+        SetElementId(wall, BuiltInParameter.WALL_HEIGHT_TYPE, ElementId.InvalidElementId);
+        SetDouble(wall, BuiltInParameter.WALL_USER_HEIGHT_PARAM, zMax - zMin);
+        SetDouble(wall, BuiltInParameter.WALL_BASE_OFFSET, baseOffset);
+        doc.Regenerate();
+        long typeId = type.Id.Value;
+        static InvalidOperationException Fail(long typeId, string problem)
+            => new(WallProfileCheck.FailureMessage(typeId, problem));
+
+        // 1. Parameters read back after regeneration.
+        var heightType = wall.get_Parameter(BuiltInParameter.WALL_HEIGHT_TYPE)?.AsElementId();
+        if (heightType != ElementId.InvalidElementId)
+            throw Fail(typeId, WallProfileCheck.StillConnectedProblem());
+        double actualHeight = wall.get_Parameter(BuiltInParameter.WALL_USER_HEIGHT_PARAM)?.AsDouble() ?? double.NaN;
+        if (!WallProfileCheck.ValuesMatch(zMax - zMin, actualHeight))
+            throw Fail(typeId, WallProfileCheck.ParameterProblem("The unconnected height", zMax - zMin, actualHeight));
+        double actualOffset = wall.get_Parameter(BuiltInParameter.WALL_BASE_OFFSET)?.AsDouble() ?? double.NaN;
+        if (!WallProfileCheck.ValuesMatch(baseOffset, actualOffset))
+            throw Fail(typeId, WallProfileCheck.ParameterProblem("The base offset", baseOffset, actualOffset));
+
+        // 2. Bounding box must contain the requested Z range. Deliberately one-sided: wall sweeps of the type or
+        // curtain mullions can make the box larger than the profile, and that must not fail a correct wall.
+        var box = wall.get_BoundingBox(null);
+        if (box == null) throw Fail(typeId, WallProfileCheck.NoBoundingBoxProblem());
+        if (WallProfileCheck.DescribeZContainmentMismatch(zMin, zMax, box.Min.Z, box.Max.Z) is { } extentProblem)
+            throw Fail(typeId, extentProblem);
+
+        // 3. Shape. Revit 2027 keeps a profile sketch for a non-rectangular profile and none for a rectangle.
+        var requested = vertices.Select(v => (v.X, v.Y, v.Z)).ToArray();
+        var segments = new List<((double X, double Y, double Z), (double X, double Y, double Z))>();
+        CurveArrArray? profile = null;
+        if (wall.SketchId != ElementId.InvalidElementId)
+        {
+            // Sketch.Profile throws while a sketch has no loops (seen before regeneration); treat that as no readable sketch.
+            try { profile = (doc.GetElement(wall.SketchId) as Sketch)?.Profile; }
+            catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.InvalidOperationException or System.InvalidOperationException) { }
+        }
+        if (profile != null)
+            foreach (CurveArray loop in profile)
+                foreach (Curve curve in loop)
+                {
+                    var start = curve.GetEndPoint(0);
+                    var end = curve.GetEndPoint(1);
+                    segments.Add(((start.X, start.Y, start.Z), (end.X, end.Y, end.Z)));
+                }
+        double length = (wall.Location as LocationCurve)?.Curve.Length ?? double.NaN;
+        if (WallProfileCheck.DescribeShapeMismatch(requested, segments, length) is { } shapeProblem)
+            throw Fail(typeId, shapeProblem);
+    }
+
     private static void SetInteger(Wall wall, BuiltInParameter name, int value)
     {
         var parameter = wall.get_Parameter(name) ?? throw new InvalidOperationException($"Missing {name}.");
+        if (parameter.AsInteger() == value) return;
         if (parameter.IsReadOnly) throw new InvalidOperationException($"{name} is read-only on this wall.");
-        if (parameter.AsInteger() != value && !parameter.Set(value))
-            throw new InvalidOperationException($"Revit refused {name}.");
+        if (!parameter.Set(value)) throw new InvalidOperationException($"Revit refused {name}.");
     }
 
     private static void SetDouble(Wall wall, BuiltInParameter name, double value)
     {
         var parameter = wall.get_Parameter(name) ?? throw new InvalidOperationException($"Missing {name}.");
+        if (Math.Abs(parameter.AsDouble() - value) <= 1e-9) return;
         if (parameter.IsReadOnly) throw new InvalidOperationException($"{name} is read-only on this wall.");
-        if (Math.Abs(parameter.AsDouble() - value) > 1e-9 && !parameter.Set(value))
-            throw new InvalidOperationException($"Revit refused {name}.");
+        if (!parameter.Set(value)) throw new InvalidOperationException($"Revit refused {name}.");
     }
 
     private static void SetElementId(Wall wall, BuiltInParameter name, ElementId value)
     {
         var parameter = wall.get_Parameter(name) ?? throw new InvalidOperationException($"Missing {name}.");
+        if (parameter.AsElementId() == value) return;
         if (parameter.IsReadOnly) throw new InvalidOperationException($"{name} is read-only on this wall.");
-        if (parameter.AsElementId() != value && !parameter.Set(value))
-            throw new InvalidOperationException($"Revit refused {name}.");
+        if (!parameter.Set(value)) throw new InvalidOperationException($"Revit refused {name}.");
+    }
+
+    // 0.7.2 never touched the location line on centerline rows, so a wall whose parameter is missing or read-only must still be created.
+    private static void SetLocationLine(Wall wall, WallLocationLine line)
+    {
+        if (line == WallLocationLine.WallCenterline)
+        {
+            var existing = wall.get_Parameter(BuiltInParameter.WALL_KEY_REF_PARAM);
+            if (existing == null || existing.IsReadOnly) return;
+        }
+        SetInteger(wall, BuiltInParameter.WALL_KEY_REF_PARAM, (int)line);
     }
 
     private static void SetJoin(Wall wall, int end, bool allow)

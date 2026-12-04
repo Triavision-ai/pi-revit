@@ -28,6 +28,7 @@
     <Compile Include="..\..\src\Revit\AtomicFile.cs" Link="AddIn\AtomicFile.cs" />
     <Compile Include="..\..\src\Revit\ScriptCompilerHost.cs" Link="AddIn\ScriptCompilerHost.cs" />
     <Compile Include="..\..\src\Revit\Tools\DialogPolicy.cs" Link="AddIn\DialogPolicy.cs" />
+    <Compile Include="..\..\src\Revit\Tools\WallProfileCheck.cs" Link="AddIn\WallProfileCheck.cs" />
   </ItemGroup>
 
   <ItemGroup>

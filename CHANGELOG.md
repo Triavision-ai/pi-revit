@@ -9,6 +9,11 @@ describing what the user will notice — not internal refactors.
 
 ## [Unreleased]
 
+### Fixed
+
+- `create_walls` now writes the requested location line also for wall centerline, so a wall keeps its place when its type is changed later. Before, the location line Revit gave the new wall stayed (it varies with the wall type), and a type change could shift the wall.
+- `create_walls` now sets an unconnected height and a base offset from the profile of a profile wall, then checks the result: the height parameters, the Z extent, and the profile sketch when Revit keeps one. A non-rectangular profile without a sketch fails. Before, a profile wall could be tied to a top level and reshaped while the tool reported success; now a mismatch fails the row.
+
 ## [0.7.2] - 2026-11-16
 
 ### Changed
