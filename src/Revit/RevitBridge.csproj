@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- net8.0-windows -> Revit 2025/2026; net10.0-windows -> Revit 2027. The build picks
-         per-TFM defaults below; deploy.ps1 builds the single TFM that matches its -RevitVersion. -->
+    <!-- The framework follows the .NET version the installed Revit reports: net8.0-windows for
+         Revit 2025/2026 as released, net10.0-windows for Revit 2027; an update can move a Revit to
+         .NET 10 (seen with Revit 2025 update 25.5). The build picks per-TFM defaults below;
+         deploy.ps1 builds the single TFM that matches the Revit it deploys to. -->
     <TargetFrameworks>net8.0-windows;net10.0-windows</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
@@ -59,6 +61,20 @@
     <Error Condition="'@(_ScriptCompilerOutput)' == ''" Text="RevitBridge.ScriptCompiler was not built for $(TargetFramework); execute_csharp would not work." />
     <RemoveDir Directories="$(OutDir)compiler" />
     <Copy SourceFiles="@(_ScriptCompilerOutput)" DestinationFolder="$(OutDir)compiler" />
+  </Target>
+
+  <!-- Record which Revit this output was compiled against. The output folder is shared by every
+       Revit on this framework and holds whatever was built last; deploy.ps1 -SkipBuild reads this
+       file to refuse output built for another Revit. It sits next to the output folder, not in it,
+       because deploy.ps1 copies the whole output folder into the add-in folder.
+       The record is deleted before anything is compiled or copied and written again only as the last
+       step of a fully successful build, so a build that fails part-way leaves no record. -->
+  <Target Name="ForgetRevitApiPath" BeforeTargets="BeforeBuild" Condition="'$(TargetFramework)' != ''">
+    <Delete Files="$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework).revit-api.txt" />
+  </Target>
+  <Target Name="RecordRevitApiPath" AfterTargets="CopyScriptCompiler" Condition="'$(TargetFramework)' != ''">
+    <WriteLinesToFile File="$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework).revit-api.txt"
+                      Lines="$(RevitApiPath)" Overwrite="true" />
   </Target>
 
 </Project>

@@ -13,6 +13,12 @@ describing what the user will notice — not internal refactors.
 
 - `create_walls` now writes the requested location line also for wall centerline, so a wall keeps its place when its type is changed later. Before, the location line Revit gave the new wall stayed (it varies with the wall type), and a type change could shift the wall.
 - `create_walls` now sets an unconnected height and a base offset from the profile of a profile wall, then checks the result: the height parameters, the Z extent, and the profile sketch when Revit keeps one. A non-rectangular profile without a sketch fails. Before, a profile wall could be tied to a top level and reshaped while the tool reported success; now a mismatch fails the row.
+- The installer and build now find a .NET SDK unpacked in a per-user folder (`%LOCALAPPDATA%\Microsoft\dotnet`, `%USERPROFILE%\.dotnet` or `DOTNET_ROOT`) when the system-wide SDK is too old, so Revit 2027 can be set up without administrator rights (the session's PATH and .NET variables are left as they were).
+- Building the add-in with a freshly unpacked .NET SDK no longer prints the welcome banner, creates an HTTPS development certificate, or adds a tools folder to your PATH.
+- The installer now reads which .NET version each installed Revit uses instead of assuming it from the year. This was seen with Revit 2025 update 25.5, which runs on .NET 10; before, the build for it failed.
+- Each Revit's add-in is now compiled against that Revit's own API, and a failed build for one Revit no longer blocks deployment to the others.
+- A Revit whose .NET version this add-in version does not target is skipped with a message instead of failing the whole install.
+- `deploy.ps1 -SkipBuild` refuses to deploy build output that was compiled against another Revit.
 
 ## [0.7.2] - 2026-11-16
 

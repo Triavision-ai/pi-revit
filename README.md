@@ -115,7 +115,7 @@ and review the agent's summary of what changed after any write session.
 
 - Windows 10/11
 - Autodesk Revit 2025, 2026, or 2027
-- .NET SDK matching your Revit: [.NET 8](https://dotnet.microsoft.com/download/dotnet/8.0) for Revit 2025/2026, [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) for Revit 2027
+- .NET SDK matching the .NET version your Revit runs on: [.NET 8](https://dotnet.microsoft.com/download/dotnet/8.0) or [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0). Revit 2027 uses .NET 10; Revit 2025 and 2026 were released on .NET 8, but an update can move a Revit to .NET 10 (seen with Revit 2025 update 25.5). The installer reads the version from the Revit installation and prints it, for example `Detected Revit: 2025 (.NET 10), 2027 (.NET 10)`
 - [Node.js 22.19+](https://nodejs.org/) (the version Pi itself requires)
 - [Pi coding agent](https://pi.dev): `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`
 
@@ -138,6 +138,12 @@ Interactive terminals also offer to open the download page. Revit uses a runtime
 to run; compiling this add-in also needs the SDK. For Revit 2027, install the
 [.NET 10 SDK for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0),
 reopen PowerShell, and rerun the installer. Existing .NET versions can stay installed.
+The same applies to any other Revit that the installer reports as `(.NET 10)`.
+Without administrator rights, download the SDK as a zip instead (same page, "Binaries"
+column, x64) and unpack it to `%LOCALAPPDATA%\Microsoft\dotnet`, so that `dotnet.exe` is directly
+in that folder (not in a sub-folder). The installer finds it there
+(also in `%USERPROFILE%\.dotnet` or the folder named by `DOTNET_ROOT`) and uses it when the
+system-wide SDK is too old.
 If an older SDK is still selected, check `dotnet --list-sdks`, your `PATH`, and any
 `global.json` in the current directory or its parents.
 
@@ -817,9 +823,13 @@ allows a type-only result.
   actual transaction outcome and failed lists. Script result-projection failure
   can leave a successful edit committed with a `returnValueError`; filesystem and
   UI effects are separate from model rollback.
-- The add-in multi-targets .NET 8 (Revit 2025/2026) and .NET 10 (Revit 2027); `deploy.ps1`
-  auto-detects the Revit versions you have installed and builds only the matching framework(s),
-  so you only need the SDK for the Revit you run. Releases are tested live on Revit 2025
+- The add-in multi-targets .NET 8 and .NET 10; `deploy.ps1` auto-detects the Revit versions you
+  have installed, reads the .NET version each one runs on (Revit 2027 uses .NET 10; Revit 2025 and
+  2026 were released on .NET 8, and an update can move a Revit to .NET 10, seen with Revit 2025
+  update 25.5), and builds each add-in
+  against that Revit's own API, so you only need the SDK for the Revit you run. A failed build for
+  one Revit does not stop the others, and a Revit that reports another .NET version is skipped with
+  a message. Releases are tested live on Revit 2025
   only: large building projects, Autodesk sample models with a loaded link, a sample family,
   several open models with switching between them, a non-English Revit UI, requests in
   several languages, and more than one AI model. Revit 2026/2027 are not tested. Export API/file checks do not

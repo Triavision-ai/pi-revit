@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Same frameworks as the add-in (net8.0-windows -> Revit 2025/2026; net10.0-windows -> Revit 2027),
-         so one -p:TargetFrameworks override restricts both projects. This assembly has no Revit
+    <!-- Same frameworks as the add-in (net8.0-windows for Revit 2025/2026 as released, net10.0-windows for
+         Revit 2027; the framework follows the .NET version the installed Revit reports, and an update can
+         move a Revit to .NET 10, seen with Revit 2025 update 25.5), so one -p:TargetFrameworks override restricts both projects. This assembly has no Revit
          reference: it only turns script text into assembly bytes. -->
     <TargetFrameworks>net8.0-windows;net10.0-windows</TargetFrameworks>
     <LangVersion>latest</LangVersion>

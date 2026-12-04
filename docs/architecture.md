@@ -179,7 +179,8 @@ API return alone.
 ## Local files and installation
 
 Installation builds the bridge against the matching local Revit API assemblies:
-.NET 8 for Revit 2025/2026 and .NET 10 for Revit 2027. Detection supports standard
+the framework that follows the .NET version the installed Revit reports (.NET 8 for Revit 2025/2026 as released,
+.NET 10 for Revit 2027; an update can move a Revit to .NET 10, seen with Revit 2025 update 25.5). Detection supports standard
 Autodesk locations and explicit path overrides. Source is distributed because the
 add-in is built locally. The installed Pi package and deployed add-in should use
 matching versions.
